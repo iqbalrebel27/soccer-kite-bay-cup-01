@@ -56,23 +56,47 @@ function playUntil(world, minute) {
 
 function stageCover(world) {
   world.reset();
-  playUntil(world, 67);
+  world.setClock(67);
   world.setScore(2, 1);
-  // A pass in flight, midfield, with a trail: the ball leaves the midfielder
-  // for the forward, so the cover shows a move being built.
+  // The cover is the save, not the build-up: Tide Wolves break down the left,
+  // their forward strikes for the far corner, and the Ember keeper — the
+  // player the human drives in this scene — is already mid-dive. A shot on
+  // goal reads at thumbnail size; a midfield pass did not.
   const s = world.state;
-  const mf = s.players.find((p) => p.team === 'home' && p.role === 'MF');
-  const fw = s.players.find((p) => p.team === 'home' && p.role === 'FW');
-  mf.x = CENTRE_X - 60;
-  mf.y = CENTRE_Y + 30;
-  fw.x = CENTRE_X + 210;
-  fw.y = CENTRE_Y - 90;
-  s.ball.owner = mf;
-  s.ball.x = mf.x + 16;
-  s.ball.y = mf.y + 8;
-  s.kickoffFreeze = 0; // the sim may have ended on a kickoff freeze
-  world.passBall(mf, fw, true);
-  for (let i = 0; i < 11; i += 1) world.step(STEP, { x: 0, y: 0, sprint: false, passHeld: false, passTap: false, shootHeld: false, shootTap: false, tackleTap: false });
+  const shooter = s.players.find((p) => p.team === 'away' && p.role === 'FW');
+  const keeper = s.players.find((p) => p.team === 'home' && p.role === 'GK');
+  shooter.x = PITCH.x + 250;
+  shooter.y = CENTRE_Y + 46;
+  keeper.x = PITCH.x + 22;
+  keeper.y = CENTRE_Y - 10;
+  // The rest hold a believable shape around the left box: home shirts goal-
+  // side, away shirts arriving, everyone else spread up the pitch.
+  const shape = [
+    [140, -90], [190, 110], [300, -150], [360, 40],
+    [430, -60], [520, 120], [640, -30], [780, 90],
+  ];
+  let slot = 0;
+  for (const p of s.players) {
+    if (p === shooter || p === keeper) continue;
+    const spot = shape[slot % shape.length];
+    slot += 1;
+    p.x = PITCH.x + spot[0];
+    p.y = CENTRE_Y + spot[1];
+  }
+  s.ball.owner = shooter;
+  s.ball.x = shooter.x - 16;
+  s.ball.y = shooter.y + 4;
+  s.ball.vx = 0;
+  s.ball.vy = 0;
+  s.kickoffFreeze = 0; // a staged scene plays at once, no kickoff wait
+  world.shootBall(shooter, PITCH.x, CENTRE_Y - 52, 1);
+  // Eight steps: the ball is still a few yards out, rising, and the keeper is
+  // mid-dive rather than beaten. Any more and it crosses the line and the
+  // scene becomes a goal against, not a save.
+  for (let i = 0; i < 8; i += 1) world.step(STEP, { x: 0, y: 0, sprint: false, passHeld: false, passTap: false, shootHeld: false, shootTap: false, tackleTap: false });
+  // The ring marks the keeper — set it after the steps, because a step hands
+  // control away from a goalkeeper to the nearest outfield player.
+  s.controlled = s.players.indexOf(keeper);
   return { screen: SCREEN_PLAY };
 }
 
